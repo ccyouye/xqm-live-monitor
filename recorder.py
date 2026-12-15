@@ -62,6 +62,7 @@ DEFAULT_CONFIG = {
     "baidu_upload_policy": "rsync",
     "baidu_upload_retry": 5,
     "upload_priority_teams": [],
+    "upload_preempt_priority": True,
 }
 
 API_BASE = "https://api.xiaoqiumi.co/api"
@@ -762,13 +763,14 @@ class VodWorker(threading.Thread):
 
 
 class UploadWorker(threading.Thread):
-    def __init__(self, task_queue, cfg, state, stop_event, logger_obj):
+    def __init__(self, task_queue, cfg, state, stop_event, logger_obj, priority_event=None):
         super().__init__(daemon=True)
         self.q = task_queue
         self.cfg = cfg
         self.state = state
         self.stop_event = stop_event
         self.log = logger_obj
+        self.priority_event = priority_event or threading.Event()
         self.log_dir = Path.home() / "Library/Logs/XQMRecorder_uploads"
 
     def run(self):
@@ -777,15 +779,21 @@ class UploadWorker(threading.Thread):
                 item = self.q.get(timeout=1)
             except queue.Empty:
                 continue
+            priority = item[0] if isinstance(item, tuple) and len(item) == 3 else 1
             path = item[2] if isinstance(item, tuple) and len(item) == 3 else item
+            if priority == 0:
+                self.priority_event.clear()
             try:
-                self._upload(path)
+                result = self._upload(path, priority)
+                if result == "paused":
+                    self.q.put((1, time.time_ns(), path))
+                    self.log.info("requeued paused Baidu upload file=%s", path)
             except Exception:
                 self.log.exception("Baidu upload worker error file=%s", path)
             finally:
                 self.q.task_done()
 
-    def _upload(self, path):
+    def _upload(self, path, priority=1):
         path = Path(path)
         if not path.exists():
             self.log.warning("Baidu upload source missing: %s", path)
@@ -817,6 +825,7 @@ class UploadWorker(threading.Thread):
         ]
         self.log.info("Baidu upload starting file=%s remote=%s", path.name, remote_dir)
         rc = None
+        paused = False
         try:
             with open(log_path, "ab") as logf:
                 proc = subprocess.Popen(
@@ -827,7 +836,25 @@ class UploadWorker(threading.Thread):
                     caff = subprocess.Popen(
                         ["/usr/bin/caffeinate", "-i", "-w", str(proc.pid)]
                     )
-                rc = proc.wait()
+                if priority > 0:
+                    while proc.poll() is None:
+                        if self.priority_event.is_set():
+                            paused = True
+                            self.log.info(
+                                "Baidu upload pausing file=%s to make room for priority upload",
+                                path.name,
+                            )
+                            proc.terminate()
+                            try:
+                                proc.wait(timeout=10)
+                            except subprocess.TimeoutExpired:
+                                proc.kill()
+                            break
+                        time.sleep(0.5)
+                    if not paused:
+                        rc = proc.returncode
+                else:
+                    rc = proc.wait()
                 if caff is not None:
                     try:
                         caff.wait(timeout=5)
@@ -836,6 +863,9 @@ class UploadWorker(threading.Thread):
         except Exception:
             self.log.exception("Baidu upload launch error file=%s", path.name)
             return
+        if paused:
+            self.log.info("Baidu upload paused file=%s; will retry after priority upload", path.name)
+            return "paused"
         if rc == 0:
             self.state.mark_uploaded(str(path))
             self.log.info(
@@ -968,7 +998,10 @@ def run(args):
 
     upload_queue: "queue.PriorityQueue" = queue.PriorityQueue()
     upload_seq = itertools.count()
-    upload_worker = UploadWorker(upload_queue, cfg, state, stop_event, logger)
+    priority_event = threading.Event()
+    upload_worker = UploadWorker(
+        upload_queue, cfg, state, stop_event, logger, priority_event=priority_event
+    )
     upload_worker.start()
 
     active = {}
@@ -988,6 +1021,8 @@ def run(args):
             return
         priority = 0 if is_priority_upload(cfg, getattr(rec, "match", {})) else 1
         upload_queue.put((priority, next(upload_seq), path))
+        if priority == 0 and cfg.get("upload_preempt_priority", True):
+            priority_event.set()
         logger.info(
             "queued Baidu upload match=%s file=%s priority=%s",
             rec.match_id,
@@ -1010,6 +1045,8 @@ def run(args):
                     priority,
                 )
                 upload_queue.put((priority, next(upload_seq), p))
+                if priority == 0 and cfg.get("upload_preempt_priority", True):
+                    priority_event.set()
 
     def write_status(matches_now, live_now, finished_now):
         try:
@@ -1079,6 +1116,7 @@ def run(args):
                 "baidu_upload": bool(cfg.get("baidu_upload")),
                 "baidu_remote_dir": cfg.get("baidu_remote_dir") or "",
                 "upload_priority_teams": cfg.get("upload_priority_teams") or [],
+                "upload_preempt_priority": bool(cfg.get("upload_preempt_priority", True)),
                 "local_root": str(RECORDINGS_DIR / safe_name(cfg["competition_name"])),
             }
             tmp = STATUS_FILE.with_suffix(".tmp")

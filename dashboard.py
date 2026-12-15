@@ -257,6 +257,7 @@ def build_payload():
             "remote_dir": config.get("baidu_remote_dir") or "",
             "baidu_upload": bool(config.get("baidu_upload")),
             "upload_priority_teams": config.get("upload_priority_teams") or [],
+            "upload_preempt_priority": bool(config.get("upload_preempt_priority", True)),
             "local_root": str(local_root),
         },
         "state": {

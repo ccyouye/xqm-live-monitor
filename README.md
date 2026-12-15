@@ -108,6 +108,7 @@ cp config.example.json "$HOME/Library/Application Support/XQMRecorder/config.jso
 | `baidu_upload_policy` | 同名文件策略：`skip` / `overwrite` / `rsync`。 |
 | `baidu_upload_retry` | 上传失败重试次数。 |
 | `upload_priority_teams` | 优先上传的球队关键字列表，例如 `["汕头大学"]`；匹配的视频会排在其它上传任务前面。 |
+| `upload_preempt_priority` | 优先视频入队时，是否中止当前正在上传的普通视频并重新排队；默认 `true`。 |
 
 ### 小球迷登录 token
 
@@ -209,6 +210,7 @@ python recorder.py --once --dry-run
 
 - 只在平台状态为真正完场（状态码 4/10/12/19）且距开球超过 `min_live_minutes` 后才结束录制；状态码 5/6/13/14/15/18 等不会被当作完场。
 - 比赛画面流中断会进入重连检查，不会立即结束整场录制。
-- 上传采用后台优先级队列，不会阻塞监控主循环。匹配 `upload_priority_teams` 的视频优先上传；如果其时已有上传在进行，会等当前文件完成后立即处理。
+- 上传采用后台优先级队列，不会阻塞监控主循环。匹配 `upload_priority_teams` 的视频优先上传；如果其时已有普通视频正在上传，且 `upload_preempt_priority` 为 `true`，会中止当前上传并把它重新排队，优先上传目标视频。
+- BaiduPCS-Go 不支持上传断点续传，被中止的普通视频会在优先视频上传完成后从头重传。
 - 百度上传功能依赖第三方 BaiduPCS-Go；请遵守其许可和百度网盘的使用条款。
 - 本项目只用于个人监控和备份，请遵守赛事平台、场馆和网络服务的使用规则。
