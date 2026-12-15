@@ -116,11 +116,15 @@ def parse_date(value):
 
 def match_date_and_label(match):
     dt = parse_date(match.get("date") or "")
-    mid = match.get("matchID")
     home = safe_name(match.get("homeTeamName") or "主队")
     away = safe_name(match.get("awayTeamName") or "客队")
-    date_part = dt.strftime("%Y-%m-%d") if dt else "unknown-date"
-    base = f"{dt.strftime('%Y%m%d_%H%M') if dt else 'unknown_time'}_{home}_vs_{away}_{mid}"
+    if dt:
+        date_part = dt.strftime("%Y-%m-%d")
+        time_label = f"{dt.month}月{dt.day}日{dt.hour}点"
+    else:
+        date_part = "unknown-date"
+        time_label = "未知时间"
+    base = f"{time_label}，{home}和{away}"
     return dt, date_part, safe_name(base, 180)
 
 
@@ -450,7 +454,17 @@ class LiveRecorder:
         self.out_dir.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime("%H%M%S")
         self.session_base = safe_name(f"{base}_{stamp}", 190)
-        self.mp4_path = self.out_dir / (self.session_base + ".mp4")
+        final_base = safe_name(base, 190)
+        final_path = self.out_dir / (final_base + ".mp4")
+        if final_path.exists() and final_path.stat().st_size > 0:
+            n = 2
+            while True:
+                candidate = self.out_dir / (f"{final_base}_{n}.mp4")
+                if not candidate.exists():
+                    final_path = candidate
+                    break
+                n += 1
+        self.mp4_path = final_path
         if self.match_start_dt is None:
             self.match_start_dt = datetime.fromtimestamp(self.session_created_at)
 
