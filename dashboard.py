@@ -32,6 +32,7 @@ PROGRESS_RE = re.compile(
 )
 LOCAL_RE = re.compile(r"加入上传队列:\s*(.+)$", re.M)
 REMOTE_RE = re.compile(r"保存到网盘路径:\s*(.+)$", re.M)
+DESTINATIONS_RE = re.compile(r"^# DESTINATIONS:\s*(.+)$", re.M)
 
 _service_cache = {"ts": 0.0, "value": None}
 
@@ -149,6 +150,15 @@ def parse_upload_log(path, config):
     local_file = local_match.group(1).strip() if local_match else ""
     remote_match = REMOTE_RE.search(text)
     remote_file = remote_match.group(1).strip() if remote_match else ""
+    destinations = []
+    dest_matches = DESTINATIONS_RE.findall(text)
+    if dest_matches:
+        try:
+            parsed = json.loads(dest_matches[-1])
+            if isinstance(parsed, list):
+                destinations = [str(x) for x in parsed]
+        except Exception:
+            pass
     if completed:
         status = "completed"
     elif failed:
@@ -169,12 +179,17 @@ def parse_upload_log(path, config):
     label = path.stem
     if label.endswith(".upload"):
         label = label[: -len(".upload")]
-    target = MANUAL_TARGET if manual else (config.get("baidu_remote_dir") or "")
+    target = (
+        MANUAL_TARGET
+        if manual
+        else (destinations[0] if destinations else (config.get("baidu_remote_dir") or ""))
+    )
     return {
         "id": path.name,
         "label": label,
         "local_file": local_file,
         "target": target,
+        "destinations": destinations,
         "remote_file": remote_file,
         "status": status,
         "completed": completed,

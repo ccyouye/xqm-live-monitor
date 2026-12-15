@@ -348,7 +348,8 @@ function uploadCard(u) {
   if (active) meta += ' · ' + fmtSpeed(u.speed_bytes_per_sec);
   if (active && u.eta_seconds != null) meta += ' · 剩余 ' + fmtDuration(u.eta_seconds);
   if (u.status === 'completed') meta += ' · 已完成';
-  const target = u.target ? '目标 ' + u.target : '';
+  const dests = (u.destinations && u.destinations.length) ? u.destinations : (u.target ? [u.target] : []);
+  const target = dests.length ? '目标 ' + dests.join(' / ') : '';
   return '<div class="upload-card ' + esc(u.status) + '">' +
     '<div class="upload-head"><div><div class="upload-title">' + esc(u.label || u.local_file || u.id) + '</div>' +
     '<div class="upload-file">' + esc(u.local_file || '') + '</div></div>' +
@@ -426,7 +427,7 @@ function renderService(data) {
   $('overviewUpload').innerHTML = uploads.length ? uploadCard(uploads[0]) : '<div class="empty">当前没有上传任务</div>';
   const prioTeams = (data.config && data.config.upload_priority_teams) || [];
   const preempt = data.config && data.config.upload_preempt_priority;
-  $('uploadTargetNote').textContent = '自动上传目标：' + ((data.config && data.config.remote_dir) || '未配置') + ' · 本地录像保留' + (prioTeams.length ? ' · 优先球队：' + prioTeams.join('、') : '') + (preempt ? ' · 优先时暂停当前上传' : '');
+  $('uploadTargetNote').textContent = '自动上传根目录：' + ((data.config && data.config.remote_dir) || '未配置') + ' · 两所学校对应阶段文件夹（上传后服务端复制）' + (prioTeams.length ? ' · 优先球队：' + prioTeams.join('、') : '') + (preempt ? ' · 优先时暂停当前上传' : '');
   $('uploadNote').textContent = '总计 ' + uploads.length + ' 个上传日志；上传队列 ' + (status.queued_upload ?? 0) + ' 个。';
   $('uploadListMeta').textContent = uploads.length + ' 个任务';
   $('uploadList').innerHTML = uploads.length ? uploads.map(uploadCard).join('') : '<div class="empty">暂无上传日志</div>';

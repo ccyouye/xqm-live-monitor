@@ -38,12 +38,14 @@ M月D日H点，主队和客队.mp4
 ├── recorder.py                    # 监控、录制、上传、状态输出
 ├── dashboard.py                   # 本地看板 HTTP API 与服务
 ├── dashboard.html                 # 看板前端（HTML/CSS/JS 单文件）
+├── baidu_session_sync.py          # 从本机百度网盘客户端同步登录态
 ├── config.example.json            # 配置示例
 ├── dashboard_auth.example.json    # 看板 Basic Auth 示例
 ├── requirements.txt
 ├── launchagents/
 │   ├── com.yeye.xqmrecorder.plist.example
-│   └── com.yeye.xqmdashboard.plist.example
+│   ├── com.yeye.xqmdashboard.plist.example
+│   └── com.yeye.baidusession.plist.example
 └── .gitignore
 ```
 
@@ -54,6 +56,7 @@ M月D日H点，主队和客队.mp4
 ├── recorder.py
 ├── dashboard.py
 ├── dashboard.html
+├── baidu_session_sync.py
 ├── config.json                    # 本地配置，不提交
 ├── usertoken                      # 小球迷登录态，不提交
 ├── dashboard_auth.json            # 看板 Basic Auth，不提交
@@ -69,7 +72,8 @@ M月D日H点，主队和客队.mp4
 - Python 3.12
 - ffmpeg：通过 `imageio-ffmpeg` 提供，也可使用系统 ffmpeg
 - [BaiduPCS-Go](https://github.com/qjfoidnh/BaiduPCS-Go) v4.0.2（百度网盘上传）
-- 可选：[BaiduPCS-Go-HTTP](https://github.com/aki66938/BaiduPCS-Go-HTTP) 的扫码登录工具（用于获取百度登录态）
+- 本机 [百度网盘客户端](https://pan.baidu.com/download)（用于自动同步登录态）
+- 可选：[BaiduPCS-Go-HTTP](https://github.com/aki66938/BaiduPCS-Go-HTTP) 的扫码登录工具（备用登录方式）
 - 小球迷账号的登录 token（`usertoken`）
 
 ## 安装
@@ -129,12 +133,15 @@ JSON.parse(localStorage.getItem("userInformation")).accessToken.token
 ### 百度网盘上传
 
 1. 下载 [BaiduPCS-Go](https://github.com/qjfoidnh/BaiduPCS-Go) 并放到例如 `~/Library/Application Support/XQMRecorder/bin/BaiduPCS-Go`。
-2. 如需扫码登录，可使用 [BaiduPCS-Go-HTTP](https://github.com/aki66938/BaiduPCS-Go-HTTP) 的扫码构建：
+2. 推荐登录方式：本机安装并登录百度网盘客户端后，运行 `baidu_session_sync.py`。它会读取客户端当前登录 Cookie 并登录 BaiduPCS-Go，不再需要反复扫码。
    ```bash
-   baidupcs-qr qrlogin --timeout 600
+   "$HOME/Library/Application Support/XQMRecorder/venv/bin/python" \
+     "$HOME/Library/Application Support/XQMRecorder/baidu_session_sync.py"
    ```
-3. 登录成功后再启动监控。百度登录态保存在 `~/.config/BaiduPCS-Go/`，不要提交。
-4. 在 `config.json` 中设置 `baidu_upload: true` 和 `baidu_remote_dir`。
+   上传工作线程每次上传前都会自动刷新一次；另有一个 LaunchAgent 每 15 分钟刷新一次。客户端必须保持登录。Cookie 值不会写入日志。
+3. 扫码登录仍可作为备用方式：使用 [BaiduPCS-Go-HTTP](https://github.com/aki66938/BaiduPCS-Go-HTTP) 的 `baidupcs-qr qrlogin --timeout 600`。
+4. 登录成功后再启动监控。百度登录态保存在 `~/.config/BaiduPCS-Go/`，不要提交。
+5. 在 `config.json` 中设置 `baidu_upload: true` 和 `baidu_remote_dir`。
 
 上传日志写到：
 
@@ -179,6 +186,32 @@ JSON.parse(localStorage.getItem("userInformation")).accessToken.token
 
 GitHub Pages 只托管静态入口页；实时数据需要本机 Mac 运行 Tailscale，并在 Tailscale 管理后台的 DNS 页面开启 HTTPS Certificates 后启动 Funnel。
 
+### 学校与阶段目录
+
+每场比赛的最终视频会同时保存到两所参赛学校的阶段文件夹，例如：
+
+```text
+/省长杯录像/汕头大学/16强/12月16日8点，汕头大学和广东培正学院.mp4
+/省长杯录像/广东培正学院/16强/12月16日8点，汕头大学和广东培正学院.mp4
+```
+
+阶段按照 `roundName` 自动判断：
+
+| 比赛阶段 | 文件夹 |
+| --- | --- |
+| 1/8决赛 | `16强` |
+| 1/4决赛 | `8强` |
+| 半决赛 | `半决赛` |
+| 5-8名排位赛 | `5-8名排位赛` |
+| 决赛 | `决赛` |
+| 季军赛 | `季军赛` |
+| 5.6名 | `5.6名` |
+| 7.8名 | `7.8名` |
+
+上传到第一所学校后，通过 BaiduPCS-Go 服务端 `cp` 复制到第二所学校；如果复制失败，会自动改为重新上传到第二所学校。
+
+当前只预创建各校的 `16强` 文件夹。后续轮次的小球迷赛程更新后，上传对应比赛时会自动创建需要的阶段文件夹（例如 `8强`、`半决赛`、`季军赛`）。
+
 ### launchd
 
 把 `launchagents/*.plist.example` 复制到 `~/Library/LaunchAgents/`，把文件中的 `CHANGEME` 改成当前用户名，然后：
@@ -186,6 +219,7 @@ GitHub Pages 只托管静态入口页；实时数据需要本机 Mac 运行 Tail
 ```bash
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yeye.xqmrecorder.plist
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yeye.xqmdashboard.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.yeye.baidusession.plist
 ```
 
 服务标签默认是 `com.yeye.xqmrecorder` 和 `com.yeye.xqmdashboard`；如果你修改了标签，请同步修改 `dashboard.py` 中的 `SERVICE_LABEL`。

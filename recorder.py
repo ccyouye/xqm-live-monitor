@@ -144,6 +144,45 @@ def is_priority_upload(cfg, item):
     return any(team in text for team in teams)
 
 
+def stage_folder_for_match(match):
+    name = str((match or {}).get("roundName") or "").replace("—", "-").replace("–", "-")
+    if not name:
+        return None
+    if "1/8" in name or "八分之一" in name or "十六强" in name or "16强" in name:
+        return "16强"
+    if "1/4" in name or "四分之一" in name or "八强" in name or "8强" in name:
+        return "8强"
+    if "半决赛" in name or "二分之一" in name:
+        return "半决赛"
+    if "5-8" in name:
+        return "5-8名排位赛"
+    if "季军" in name or "3/4" in name or "三四名" in name:
+        return "季军赛"
+    if "5.6" in name or "5-6" in name or "5、6" in name or "5-6名" in name:
+        return "5.6名"
+    if "7.8" in name or "7-8" in name or "7、8" in name or "7-8名" in name:
+        return "7.8名"
+    if "决赛" in name:
+        return "决赛"
+    return None
+
+
+def upload_destinations(cfg, match):
+    root = str(cfg.get("baidu_remote_dir") or "").strip().rstrip("/")
+    if not root:
+        return []
+    match = match or {}
+    teams = []
+    for key in ("homeTeamName", "awayTeamName"):
+        team = str(match.get(key) or "").strip()
+        if team and team not in teams:
+            teams.append(team)
+    stage = stage_folder_for_match(match)
+    if not stage or not teams:
+        return [root]
+    return [f"{root}/{team}/{stage}" for team in teams]
+
+
 def find_ffmpeg():
     try:
         import imageio_ffmpeg  # type: ignore
@@ -604,6 +643,28 @@ class LiveRecorder:
             sum(p.stat().st_size for p in valid_parts),
         )
         self._remux()
+        if self.mp4_path.exists() and self.mp4_path.stat().st_size > 0:
+            try:
+                destinations = upload_destinations(self.cfg, self.match)
+                meta = {
+                    "matchID": self.match_id,
+                    "homeTeamName": self.match.get("homeTeamName"),
+                    "awayTeamName": self.match.get("awayTeamName"),
+                    "roundName": self.match.get("roundName"),
+                    "destinations": destinations,
+                }
+                meta_path = self.mp4_path.with_suffix(".destinations.json")
+                meta_path.write_text(
+                    json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8"
+                )
+                self.log.info(
+                    "upload destinations match=%s file=%s destinations=%s",
+                    self.match_id,
+                    self.mp4_path.name,
+                    destinations,
+                )
+            except Exception:
+                self.log.exception("failed to write upload destinations match=%s", self.match_id)
 
     def stop(self):
         self.finalize()
@@ -779,21 +840,27 @@ class UploadWorker(threading.Thread):
                 item = self.q.get(timeout=1)
             except queue.Empty:
                 continue
-            priority = item[0] if isinstance(item, tuple) and len(item) == 3 else 1
-            path = item[2] if isinstance(item, tuple) and len(item) == 3 else item
+            if isinstance(item, tuple) and len(item) >= 3:
+                priority = item[0]
+                path = item[2]
+                destinations = item[3] if len(item) > 3 else None
+            else:
+                priority = 1
+                path = item
+                destinations = None
             if priority == 0:
                 self.priority_event.clear()
             try:
-                result = self._upload(path, priority)
+                result = self._upload(path, priority, destinations)
                 if result == "paused":
-                    self.q.put((1, time.time_ns(), path))
+                    self.q.put((1, time.time_ns(), path, destinations))
                     self.log.info("requeued paused Baidu upload file=%s", path)
             except Exception:
                 self.log.exception("Baidu upload worker error file=%s", path)
             finally:
                 self.q.task_done()
 
-    def _upload(self, path, priority=1):
+    def _upload(self, path, priority=1, destinations=None):
         path = Path(path)
         if not path.exists():
             self.log.warning("Baidu upload source missing: %s", path)
@@ -803,13 +870,61 @@ class UploadWorker(threading.Thread):
         if not self.cfg.get("baidu_upload"):
             return
         binary = self.cfg.get("baidu_pcs_go") or ""
-        remote_dir = self.cfg.get("baidu_remote_dir") or ""
+        remote_dir = str(self.cfg.get("baidu_remote_dir") or "").strip().rstrip("/")
+        if destinations is None:
+            destinations = [remote_dir] if remote_dir else []
+        destinations = [
+            str(d).strip().rstrip("/") for d in destinations if str(d).strip()
+        ]
         if not binary or not Path(binary).exists():
             self.log.error("BaiduPCS-Go not found: %s", binary)
             return
-        if not remote_dir:
-            self.log.error("baidu_remote_dir not configured")
+        if not destinations:
+            self.log.error("no Baidu upload destinations configured")
             return
+        sync_script = Path(__file__).with_name("baidu_session_sync.py")
+        if sync_script.exists():
+            try:
+                sr = subprocess.run(
+                    [sys.executable, str(sync_script)],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=60,
+                )
+                if sr.returncode == 0:
+                    self.log.info("refreshed Baidu session before upload file=%s", path.name)
+                else:
+                    self.log.warning(
+                        "Baidu session refresh failed rc=%s before upload file=%s",
+                        sr.returncode,
+                        path.name,
+                    )
+            except Exception:
+                self.log.exception(
+                    "Baidu session refresh error before upload file=%s", path.name
+                )
+        for dest in destinations:
+            try:
+                r = subprocess.run(
+                    [str(binary), "mkdir", dest],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=30,
+                )
+                if r.returncode == 0:
+                    self.log.info("ensured Baidu destination folder=%s", dest)
+                else:
+                    self.log.info(
+                        "Baidu destination folder mkdir returned rc=%s (may already exist)=%s",
+                        r.returncode,
+                        dest,
+                    )
+            except Exception:
+                self.log.exception(
+                    "failed to ensure Baidu destination folder=%s", dest
+                )
         policy = self.cfg.get("baidu_upload_policy", "rsync")
         retry = int(self.cfg.get("baidu_upload_retry", 5) or 5)
         self.log_dir.mkdir(parents=True, exist_ok=True)
@@ -818,16 +933,22 @@ class UploadWorker(threading.Thread):
             str(binary),
             "upload",
             str(path),
-            remote_dir,
+            destinations[0],
             f"--policy={policy}",
             "--retry",
             str(retry),
         ]
-        self.log.info("Baidu upload starting file=%s remote=%s", path.name, remote_dir)
+        self.log.info(
+            "Baidu upload starting file=%s destinations=%s", path.name, destinations
+        )
         rc = None
         paused = False
         try:
             with open(log_path, "ab") as logf:
+                logf.write(
+                    ("# DESTINATIONS: " + json.dumps(destinations, ensure_ascii=False) + "\n").encode("utf-8")
+                )
+                logf.flush()
                 proc = subprocess.Popen(
                     cmd, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf
                 )
@@ -867,11 +988,67 @@ class UploadWorker(threading.Thread):
             self.log.info("Baidu upload paused file=%s; will retry after priority upload", path.name)
             return "paused"
         if rc == 0:
+            for dest in destinations[1:]:
+                src = f"{destinations[0]}/{path.name}"
+                copy_log = self.log_dir / (path.stem + ".copy.log")
+                self.log.info(
+                    "Baidu server-side copy file=%s from=%s to=%s",
+                    path.name,
+                    src,
+                    dest,
+                )
+                cr = None
+                try:
+                    with open(copy_log, "ab") as logf:
+                        cr = subprocess.run(
+                            [str(binary), "cp", src, dest],
+                            stdin=subprocess.DEVNULL,
+                            stdout=logf,
+                            stderr=logf,
+                            timeout=300,
+                        )
+                except Exception:
+                    self.log.exception(
+                        "Baidu server-side copy error file=%s dest=%s", path.name, dest
+                    )
+                if cr is None or cr.returncode != 0:
+                    self.log.warning(
+                        "Baidu server-side copy failed file=%s dest=%s; retrying via upload",
+                        path.name,
+                        dest,
+                    )
+                    try:
+                        with open(copy_log, "ab") as logf:
+                            cr = subprocess.run(
+                                [
+                                    str(binary),
+                                    "upload",
+                                    str(path),
+                                    dest,
+                                    f"--policy={policy}",
+                                    "--retry",
+                                    str(retry),
+                                ],
+                                stdin=subprocess.DEVNULL,
+                                stdout=logf,
+                                stderr=logf,
+                                timeout=1200,
+                            )
+                    except Exception:
+                        self.log.exception(
+                            "Baidu secondary upload error file=%s dest=%s", path.name, dest
+                        )
+                if cr is None or cr.returncode != 0:
+                    self.log.warning(
+                        "Baidu secondary upload failed file=%s dest=%s", path.name, dest
+                    )
+                    return
             self.state.mark_uploaded(str(path))
             self.log.info(
-                "Baidu upload success file=%s bytes=%s log=%s",
+                "Baidu upload success file=%s bytes=%s destinations=%s log=%s",
                 path.name,
                 path.stat().st_size,
+                destinations,
                 log_path,
             )
         else:
@@ -1020,14 +1197,16 @@ def run(args):
         if state.is_uploaded(str(path)):
             return
         priority = 0 if is_priority_upload(cfg, getattr(rec, "match", {})) else 1
-        upload_queue.put((priority, next(upload_seq), path))
+        destinations = upload_destinations(cfg, getattr(rec, "match", {}))
+        upload_queue.put((priority, next(upload_seq), path, destinations))
         if priority == 0 and cfg.get("upload_preempt_priority", True):
             priority_event.set()
         logger.info(
-            "queued Baidu upload match=%s file=%s priority=%s",
+            "queued Baidu upload match=%s file=%s priority=%s destinations=%s",
             rec.match_id,
             path.name,
             priority,
+            destinations,
         )
 
     def enqueue_existing_uploads():
@@ -1039,12 +1218,24 @@ def run(args):
         for p in sorted(root.rglob("*.mp4")):
             if p.is_file() and p.stat().st_size > 0 and not state.is_uploaded(str(p)):
                 priority = 0 if is_priority_upload(cfg, p.name) else 1
+                destinations = None
+                meta_path = p.with_suffix(".destinations.json")
+                if meta_path.exists():
+                    try:
+                        destinations = json.loads(meta_path.read_text(encoding="utf-8")).get(
+                            "destinations"
+                        )
+                    except Exception:
+                        destinations = None
+                if not destinations:
+                    destinations = upload_destinations(cfg, {})
                 logger.info(
-                    "queuing existing local video for Baidu upload: %s (priority=%s)",
+                    "queuing existing local video for Baidu upload: %s (priority=%s destinations=%s)",
                     p.name,
                     priority,
+                    destinations,
                 )
-                upload_queue.put((priority, next(upload_seq), p))
+                upload_queue.put((priority, next(upload_seq), p, destinations))
                 if priority == 0 and cfg.get("upload_preempt_priority", True):
                     priority_event.set()
 
