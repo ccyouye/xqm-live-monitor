@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>XQM Live Monitor · 实时监控入口</title>
+<style>
+  :root{--bg:#06101e;--panel:rgba(16,30,52,.82);--line:rgba(148,174,214,.16);--text:#eaf2ff;--muted:#8ea2c0;--faint:#637694;--cyan:#4de1ff;--green:#3ce38b;--amber:#ffc857;}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif;
+    background:radial-gradient(900px 600px at 10% -10%,rgba(40,125,255,.22),transparent 60%),radial-gradient(900px 600px at 95% 0%,rgba(90,60,255,.16),transparent 55%),var(--bg);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:820px;margin:0 auto;padding:56px 22px 60px}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:42px}
+  .brand{display:flex;align-items:center;gap:13px}
+  .mark{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,#1f74ff,#4de1ff 55%,#8b6dff);color:#04101f;font-weight:900;font-size:13px;letter-spacing:.5px}
+  .brand strong{font-size:17px;display:block}
+  .brand small{color:var(--muted);font-size:12px;display:block;margin-top:3px}
+  .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:8px 12px;color:#b9cbe4;font-size:12px;background:rgba(8,18,34,.55);white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 14px rgba(60,227,139,.65)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px;box-shadow:0 24px 70px rgba(0,0,0,.22);backdrop-filter:blur(12px)}
+  h1{font-size:30px;letter-spacing:-.6px;line-height:1.2;margin:0 0 12px}
+  .lead{color:var(--muted);font-size:14px;line-height:1.8;margin:0 0 26px}
+  .buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:24px 0 14px}
+  a.btn{display:block;text-align:center;text-decoration:none;padding:15px 12px;border-radius:13px;font-weight:650;font-size:14px;transition:.18s;border:1px solid var(--line);color:#eaf6ff;background:rgba(77,225,255,.08)}
+  a.btn:hover{transform:translateY(-1px);border-color:rgba(77,225,255,.5);background:rgba(77,225,255,.14)}
+  a.btn.primary{background:linear-gradient(135deg,#267cff,#4de1ff);color:#03101d;border:0;box-shadow:0 12px 36px rgba(45,150,255,.28)}
+  a.btn.primary:hover{filter:brightness(1.06)}
+  .note{color:var(--faint);font-size:12px;line-height:1.8;margin-top:18px;border-top:1px solid var(--line);padding-top:16px}
+  .note b{color:#cfe0f7;font-weight:600}
+  .meta{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:24px}
+  .box{border:1px solid var(--line);border-radius:13px;padding:14px;background:rgba(4,13,27,.28)}
+  .box strong{display:block;font-size:12px;color:#cfe0f7;margin-bottom:6px}
+  .box span{display:block;color:var(--faint);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+  .footer{text-align:center;color:var(--faint);font-size:11px;line-height:1.8;margin-top:28px}
+  .footer a{color:var(--cyan);text-decoration:none}
+  @media (max-width:620px){.wrap{padding:34px 16px 44px}.card{padding:22px}.buttons{grid-template-columns:1fr}h1{font-size:25px}.meta{grid-template-columns:1fr}.top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <div class="mark">XQM</div>
+      <div>
+        <strong>XQM Live Monitor</strong>
+        <small>省长杯甲B淘汰赛 · 实时录制与上传监控</small>
+      </div>
+    </div>
+    <div class="pill"><span class="dot"></span>LIVE via Tailscale Funnel</div>
+  </div>
+
+  <div class="card">
+    <h1>实时监控入口</h1>
+    <p class="lead">实时数据由本机 MacBook Air 通过 Tailscale Funnel 安全提供。这个 GitHub Pages 页面只作为入口，它本身不读取本机数据。</p>
+
+    <div class="buttons">
+      <a class="btn primary" href="https://macbook-air.tailef4be2.ts.net/">总览</a>
+      <a class="btn" href="https://macbook-air.tailef4be2.ts.net/upload">上传速度</a>
+      <a class="btn" href="https://macbook-air.tailef4be2.ts.net/monitor">监控状态</a>
+    </div>
+
+    <div class="meta">
+      <div class="box"><strong>访问方式</strong><span>首次访问需要 HTTP Basic Auth。用户名为 xqm，密码为看板密码。</span></div>
+      <div class="box"><strong>需要保持</strong><span>Mac 开机、联网、Tailscale 在线，并且 Funnel 已开启。</span></div>
+      <div class="box"><strong>上传目录</strong><span>百度网盘个人文件夹 /省长杯录像/</span></div>
+      <div class="box"><strong>本地仓库</strong><span>xqm-live-monitor</span></div>
+    </div>
+
+    <div class="note">
+      <b>说明：</b>如果入口页能打开但实时看板打不开，通常是 Mac 休眠、Tailscale 离线或 Funnel 未开启。GitHub Pages 是静态托管，不能直接读取这台 Mac 的状态；实时数据必须经过 Tailscale 隧道。
+    </div>
+  </div>
+
+  <div class="footer">
+    代码与说明：<a href="https://github.com/ccyouye/xqm-live-monitor">github.com/ccyouye/xqm-live-monitor</a>
+  </div>
+</div>
+</body>
+</html>

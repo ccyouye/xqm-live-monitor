@@ -168,6 +168,15 @@ JSON.parse(localStorage.getItem("userInformation")).accessToken.token
 
 看板默认监听 `0.0.0.0:8787`，请在可信局域网使用；如需公网访问，请使用 Tailscale / Cloudflare Tunnel 等安全隧道，不要把端口直接暴露到公网。
 
+### GitHub Pages 入口
+
+- 入口页面：<https://ccyouye.github.io/xqm-live-monitor/>
+- 实时看板（Tailscale Funnel）：<https://macbook-air.tailef4be2.ts.net/>
+- 上传速度：<https://macbook-air.tailef4be2.ts.net/upload>
+- 监控状态：<https://macbook-air.tailef4be2.ts.net/monitor>
+
+GitHub Pages 只托管静态入口页；实时数据需要本机 Mac 运行 Tailscale，并在 Tailscale 管理后台的 DNS 页面开启 HTTPS Certificates 后启动 Funnel。
+
 ### launchd
 
 把 `launchagents/*.plist.example` 复制到 `~/Library/LaunchAgents/`，把文件中的 `CHANGEME` 改成当前用户名，然后：
