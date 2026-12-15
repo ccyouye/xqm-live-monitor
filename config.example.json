@@ -1,0 +1,18 @@
+{
+  "competition_id": 400027585,
+  "competition_name": "省长杯甲B淘汰赛录像",
+  "season_id": 2026,
+  "sport_type": 0,
+  "poll_seconds": 30,
+  "download_vod": false,
+  "vod_lookback_days": 14,
+  "vod_check_interval_seconds": 600,
+  "max_live_hours": 4,
+  "min_live_minutes": 90,
+  "prevent_sleep": true,
+  "baidu_upload": true,
+  "baidu_pcs_go": "/Users/CHANGEME/Library/Application Support/XQMRecorder/bin/BaiduPCS-Go",
+  "baidu_remote_dir": "/省长杯录像",
+  "baidu_upload_policy": "rsync",
+  "baidu_upload_retry": 5
+}

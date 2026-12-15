@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.yeye.xqmrecorder</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/CHANGEME/Library/Application Support/XQMRecorder/venv/bin/python</string>
+        <string>/Users/CHANGEME/Library/Application Support/XQMRecorder/recorder.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>/Users/CHANGEME/Library/Application Support/XQMRecorder</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>/Users/CHANGEME/Library/Logs/XQMRecorder.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/CHANGEME/Library/Logs/XQMRecorder.err.log</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+    </dict>
+</dict>
+</plist>

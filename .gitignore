@@ -1,0 +1,23 @@
+# Runtime secrets and local configuration
+usertoken
+config.json
+dashboard_auth.json
+state.json
+status.json
+
+# Local data
+recordings/
+bin/
+venv/
+.venv/
+*.mp4
+*.part
+*.ts
+*.log
+*.upload.log
+XQMRecorder_uploads/
+
+# Python / macOS
+__pycache__/
+*.pyc
+.DS_Store
