@@ -14,5 +14,6 @@
   "baidu_pcs_go": "/Users/CHANGEME/Library/Application Support/XQMRecorder/bin/BaiduPCS-Go",
   "baidu_remote_dir": "/省长杯录像",
   "baidu_upload_policy": "rsync",
-  "baidu_upload_retry": 5
+  "baidu_upload_retry": 5,
+  "upload_priority_teams": ["汕头大学"]
 }

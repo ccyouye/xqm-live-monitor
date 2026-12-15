@@ -10,6 +10,7 @@
 """
 
 import argparse
+import itertools
 import json
 import logging
 import os
@@ -60,6 +61,7 @@ DEFAULT_CONFIG = {
     "baidu_remote_dir": "",
     "baidu_upload_policy": "rsync",
     "baidu_upload_retry": 5,
+    "upload_priority_teams": [],
 }
 
 API_BASE = "https://api.xiaoqiumi.co/api"
@@ -126,6 +128,19 @@ def match_date_and_label(match):
         time_label = "未知时间"
     base = f"{time_label}，{home}和{away}"
     return dt, date_part, safe_name(base, 180)
+
+
+def is_priority_upload(cfg, item):
+    teams = [str(x).strip() for x in (cfg.get("upload_priority_teams") or []) if str(x).strip()]
+    if not teams:
+        return False
+    if isinstance(item, dict):
+        text = " ".join(
+            str(item.get(key) or "") for key in ("homeTeamName", "awayTeamName")
+        )
+    else:
+        text = str(item)
+    return any(team in text for team in teams)
 
 
 def find_ffmpeg():
@@ -759,9 +774,10 @@ class UploadWorker(threading.Thread):
     def run(self):
         while not self.stop_event.is_set():
             try:
-                path = self.q.get(timeout=1)
+                item = self.q.get(timeout=1)
             except queue.Empty:
                 continue
+            path = item[2] if isinstance(item, tuple) and len(item) == 3 else item
             try:
                 self._upload(path)
             except Exception:
@@ -950,7 +966,8 @@ def run(args):
     worker = VodWorker(task_queue, api, cfg, state, stop_event, logger)
     worker.start()
 
-    upload_queue: "queue.Queue" = queue.Queue()
+    upload_queue: "queue.PriorityQueue" = queue.PriorityQueue()
+    upload_seq = itertools.count()
     upload_worker = UploadWorker(upload_queue, cfg, state, stop_event, logger)
     upload_worker.start()
 
@@ -969,7 +986,14 @@ def run(args):
             return
         if state.is_uploaded(str(path)):
             return
-        upload_queue.put(path)
+        priority = 0 if is_priority_upload(cfg, getattr(rec, "match", {})) else 1
+        upload_queue.put((priority, next(upload_seq), path))
+        logger.info(
+            "queued Baidu upload match=%s file=%s priority=%s",
+            rec.match_id,
+            path.name,
+            priority,
+        )
 
     def enqueue_existing_uploads():
         if not cfg.get("baidu_upload"):
@@ -979,8 +1003,13 @@ def run(args):
             return
         for p in sorted(root.rglob("*.mp4")):
             if p.is_file() and p.stat().st_size > 0 and not state.is_uploaded(str(p)):
-                logger.info("queuing existing local video for Baidu upload: %s", p.name)
-                upload_queue.put(p)
+                priority = 0 if is_priority_upload(cfg, p.name) else 1
+                logger.info(
+                    "queuing existing local video for Baidu upload: %s (priority=%s)",
+                    p.name,
+                    priority,
+                )
+                upload_queue.put((priority, next(upload_seq), p))
 
     def write_status(matches_now, live_now, finished_now):
         try:
@@ -1049,6 +1078,7 @@ def run(args):
                 "queued_vod": task_queue.qsize(),
                 "baidu_upload": bool(cfg.get("baidu_upload")),
                 "baidu_remote_dir": cfg.get("baidu_remote_dir") or "",
+                "upload_priority_teams": cfg.get("upload_priority_teams") or [],
                 "local_root": str(RECORDINGS_DIR / safe_name(cfg["competition_name"])),
             }
             tmp = STATUS_FILE.with_suffix(".tmp")

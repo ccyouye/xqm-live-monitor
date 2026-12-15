@@ -424,7 +424,8 @@ function renderService(data) {
   const activeUploads = uploads.filter((u) => u.status === 'uploading');
   $('overviewUploadMeta').textContent = activeUploads.length ? activeUploads.length + ' 个上传中' : (uploads.length ? '最近 ' + uploads.length + ' 个任务' : '');
   $('overviewUpload').innerHTML = uploads.length ? uploadCard(uploads[0]) : '<div class="empty">当前没有上传任务</div>';
-  $('uploadTargetNote').textContent = '自动上传目标：' + ((data.config && data.config.remote_dir) || '未配置') + ' · 本地录像保留';
+  const prioTeams = (data.config && data.config.upload_priority_teams) || [];
+  $('uploadTargetNote').textContent = '自动上传目标：' + ((data.config && data.config.remote_dir) || '未配置') + ' · 本地录像保留' + (prioTeams.length ? ' · 优先球队：' + prioTeams.join('、') : '');
   $('uploadNote').textContent = '总计 ' + uploads.length + ' 个上传日志；上传队列 ' + (status.queued_upload ?? 0) + ' 个。';
   $('uploadListMeta').textContent = uploads.length + ' 个任务';
   $('uploadList').innerHTML = uploads.length ? uploads.map(uploadCard).join('') : '<div class="empty">暂无上传日志</div>';

@@ -256,6 +256,7 @@ def build_payload():
             "competition": config.get("competition_name") or "",
             "remote_dir": config.get("baidu_remote_dir") or "",
             "baidu_upload": bool(config.get("baidu_upload")),
+            "upload_priority_teams": config.get("upload_priority_teams") or [],
             "local_root": str(local_root),
         },
         "state": {
@@ -267,7 +268,19 @@ def build_payload():
 
 class Handler(BaseHTTPRequestHandler):
     def _authorized(self):
-        if self.client_address and self.client_address[0] in ("127.0.0.1", "::1"):
+        client = self.client_address[0] if self.client_address else ""
+        host = (self.headers.get("Host") or "").split(":")[0].strip().lower()
+        proxied = any(
+            self.headers.get(name)
+            for name in (
+                "X-Forwarded-For",
+                "X-Forwarded-Proto",
+                "Tailscale-Funnel-Request",
+                "Tailscale-User-Login",
+                "CF-Connecting-IP",
+            )
+        )
+        if client in ("127.0.0.1", "::1") and host in ("127.0.0.1", "localhost", "::1") and not proxied:
             return True
         auth = load_dashboard_auth()
         if not auth:
