@@ -28,13 +28,19 @@ from datetime import datetime, timedelta
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-APP_DIR = Path.home() / "Library/Application Support/XQMRecorder"
+APP_DIR = Path(
+    os.environ.get("XQM_APP_DIR")
+    or (Path.home() / "Library/Application Support/XQMRecorder")
+).expanduser()
 TOKEN_FILE = APP_DIR / "usertoken"
 CONFIG_FILE = APP_DIR / "config.json"
 STATE_FILE = APP_DIR / "state.json"
 STATUS_FILE = APP_DIR / "status.json"
-LOG_FILE = Path.home() / "Library/Logs/XQMRecorder.log"
-LLOG_DIR = Path.home() / "Library/Logs"
+LOG_FILE = Path(
+    os.environ.get("XQM_LOG_FILE")
+    or (Path.home() / "Library/Logs/XQMRecorder.log")
+).expanduser()
+LLOG_DIR = LOG_FILE.parent
 RECORDINGS_DIR = APP_DIR / "recordings"
 
 # 足球 status 映射（来自小球迷前端）：
@@ -63,6 +69,7 @@ DEFAULT_CONFIG = {
     "baidu_upload_retry": 5,
     "upload_priority_teams": [],
     "upload_preempt_priority": True,
+    "upload_organize_by_school_stage": True,
 }
 
 API_BASE = "https://api.xiaoqiumi.co/api"
@@ -171,6 +178,8 @@ def upload_destinations(cfg, match):
     root = str(cfg.get("baidu_remote_dir") or "").strip().rstrip("/")
     if not root:
         return []
+    if not cfg.get("upload_organize_by_school_stage", True):
+        return [root]
     match = match or {}
     teams = []
     for key in ("homeTeamName", "awayTeamName"):

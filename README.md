@@ -248,3 +248,27 @@ python recorder.py --once --dry-run
 - BaiduPCS-Go 不支持上传断点续传，被中止的普通视频会在优先视频上传完成后从头重传。
 - 百度上传功能依赖第三方 BaiduPCS-Go；请遵守其许可和百度网盘的使用条款。
 - 本项目只用于个人监控和备份，请遵守赛事平台、场馆和网络服务的使用规则。
+
+## 女子丙组
+
+除男子甲B组外，项目还录制女子丙组：
+
+- competitionID：`400027593`
+- season：`2026`
+- 独立运行配置：`~/Library/Application Support/XQMRecorderWomen/`
+- LaunchAgent：`com.yeye.xqmrecorderwomen`
+- 本地录像：`~/Desktop/未命名文件夹/小球迷直播录像/女子丙组/`
+- 百度网盘：`/省长杯录像/女子丙组/`（扁平目录，不按学校拆分）
+- 上传优先级：不继承男子甲B组的汕头大学优先规则
+- 女子丙组当前只做直播录制；已结束的历史场次不会被补录
+
+女子丙组通过环境变量复用同一份程序：
+
+```bash
+XQM_APP_DIR="$HOME/Library/Application Support/XQMRecorderWomen" \
+XQM_LOG_FILE="$HOME/Library/Logs/XQMRecorderWomen.log" \
+"$HOME/Library/Application Support/XQMRecorder/venv/bin/python" \
+"$HOME/Library/Application Support/XQMRecorder/recorder.py"
+```
+
+配置样例见 `config.women.example.json`，LaunchAgent 模板见 `launchagents/com.yeye.xqmrecorderwomen.plist.example`。

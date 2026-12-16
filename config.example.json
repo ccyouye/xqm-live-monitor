@@ -16,5 +16,6 @@
   "baidu_upload_policy": "rsync",
   "baidu_upload_retry": 5,
   "upload_priority_teams": ["汕头大学"],
-  "upload_preempt_priority": true
+  "upload_preempt_priority": true,
+  "upload_organize_by_school_stage": true
 }
