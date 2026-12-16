@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.yeye.xqmrecordermencb</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/CHANGEME/Library/Application Support/XQMRecorder/venv/bin/python</string>
+    <string>/Users/CHANGEME/Library/Application Support/XQMRecorder/recorder.py</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/CHANGEME/Library/Application Support/XQMRecorder</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>XQM_APP_DIR</key><string>/Users/CHANGEME/Library/Application Support/XQMRecorderMenCB</string>
+    <key>XQM_LOG_FILE</key><string>/Users/CHANGEME/Library/Logs/XQMRecorderMenCB.log</string>
+    <key>PATH</key><string>/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>PYTHONUNBUFFERED</key><string>1</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>/Users/CHANGEME/Library/Logs/XQMRecorderMenCB.out.log</string>
+  <key>StandardErrorPath</key><string>/Users/CHANGEME/Library/Logs/XQMRecorderMenCB.err.log</string>
+</dict>
+</plist>

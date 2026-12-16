@@ -272,3 +272,21 @@ XQM_LOG_FILE="$HOME/Library/Logs/XQMRecorderWomen.log" \
 ```
 
 配置样例见 `config.women.example.json`，LaunchAgent 模板见 `launchagents/com.yeye.xqmrecorderwomen.plist.example`。
+
+### 男子丙B指定场次
+
+男子丙B组 competitionID 为 `400027583`。当前仅录制用户指定的这一场：
+
+- 比赛：广东水利电力职业技术学院 vs 广东茂名农林科技职业学院
+- 时间：2026-12-17 08:30
+- roundName：第 2 轮
+- matchID：`401198097`
+
+配置方式：独立 profile `~/Library/Application Support/XQMRecorderMenCB/`，服务 `com.yeye.xqmrecordermencb`，通过 `only_match_ids` 只保留该场。
+
+- 本地录像：`~/Desktop/未命名文件夹/小球迷直播录像/男子丙B/`
+- 百度网盘：`/省长杯录像/男子丙B/`（扁平目录）
+- 配置样例：`config.mencb.example.json`
+- LaunchAgent 模板：`launchagents/com.yeye.xqmrecordermencb.plist.example`
+
+如需改为录制男子丙B全部场次，把 `only_match_ids` 改为空数组并重启该服务即可。

@@ -70,6 +70,7 @@ DEFAULT_CONFIG = {
     "upload_priority_teams": [],
     "upload_preempt_priority": True,
     "upload_organize_by_school_stage": True,
+    "only_match_ids": [],
 }
 
 API_BASE = "https://api.xiaoqiumi.co/api"
@@ -1348,6 +1349,16 @@ def run(args):
                 logger.exception("schedule fetch failed")
                 stop_event.wait(30)
                 continue
+
+            only_ids = {
+                int(x)
+                for x in (cfg.get("only_match_ids") or [])
+                if str(x).strip().isdigit()
+            }
+            if only_ids:
+                matches = [
+                    m for m in matches if int(m.get("matchID") or 0) in only_ids
+                ]
 
             live_matches = [m for m in matches if m.get("status") in LIVE_CODES]
             finished_matches = [m for m in matches if m.get("status") in FINISH_CODES]
