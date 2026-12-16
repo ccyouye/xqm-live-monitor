@@ -15,8 +15,11 @@
   "baidu_remote_dir": "/省长杯录像",
   "baidu_upload_policy": "rsync",
   "baidu_upload_retry": 5,
-  "upload_priority_teams": ["汕头大学"],
+  "upload_priority_teams": [
+    "汕头大学"
+  ],
   "upload_preempt_priority": true,
   "upload_organize_by_school_stage": true,
-  "only_match_ids": []
+  "only_match_ids": [],
+  "upload_whitelist_match_ids": []
 }

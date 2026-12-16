@@ -71,6 +71,7 @@ DEFAULT_CONFIG = {
     "upload_preempt_priority": True,
     "upload_organize_by_school_stage": True,
     "only_match_ids": [],
+    "upload_whitelist_match_ids": [],
 }
 
 API_BASE = "https://api.xiaoqiumi.co/api"
@@ -150,6 +151,17 @@ def is_priority_upload(cfg, item):
     else:
         text = str(item)
     return any(team in text for team in teams)
+
+
+def upload_match_allowed(cfg, match_id):
+    whitelist = [
+        str(x).strip()
+        for x in (cfg.get("upload_whitelist_match_ids") or [])
+        if str(x).strip()
+    ]
+    if not whitelist:
+        return True
+    return str(match_id) in whitelist
 
 
 def stage_folder_for_match(match):
@@ -1206,6 +1218,13 @@ def run(args):
             return
         if state.is_uploaded(str(path)):
             return
+        if not upload_match_allowed(cfg, getattr(rec, "match_id", None)):
+            logger.info(
+                "upload skipped by upload_whitelist match=%s file=%s; local recording retained",
+                getattr(rec, "match_id", None),
+                path.name,
+            )
+            return
         priority = 0 if is_priority_upload(cfg, getattr(rec, "match", {})) else 1
         destinations = upload_destinations(cfg, getattr(rec, "match", {}))
         upload_queue.put((priority, next(upload_seq), path, destinations))
@@ -1229,14 +1248,22 @@ def run(args):
             if p.is_file() and p.stat().st_size > 0 and not state.is_uploaded(str(p)):
                 priority = 0 if is_priority_upload(cfg, p.name) else 1
                 destinations = None
+                match_id = None
                 meta_path = p.with_suffix(".destinations.json")
                 if meta_path.exists():
                     try:
-                        destinations = json.loads(meta_path.read_text(encoding="utf-8")).get(
-                            "destinations"
-                        )
+                        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                        destinations = meta.get("destinations")
+                        match_id = meta.get("matchID")
                     except Exception:
                         destinations = None
+                if not upload_match_allowed(cfg, match_id):
+                    logger.info(
+                        "existing local video skipped by upload_whitelist match=%s file=%s",
+                        match_id,
+                        p.name,
+                    )
+                    continue
                 if not destinations:
                     destinations = upload_destinations(cfg, {})
                 logger.info(

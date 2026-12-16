@@ -20,5 +20,8 @@
   "upload_organize_by_school_stage": false,
   "only_match_ids": [
     401198097
+  ],
+  "upload_whitelist_match_ids": [
+    401198097
   ]
 }

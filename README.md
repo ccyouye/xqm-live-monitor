@@ -290,3 +290,18 @@ XQM_LOG_FILE="$HOME/Library/Logs/XQMRecorderWomen.log" \
 - LaunchAgent 模板：`launchagents/com.yeye.xqmrecordermencb.plist.example`
 
 如需改为录制男子丙B全部场次，把 `only_match_ids` 改为空数组并重启该服务即可。
+
+### 临时上传策略（2026-12-17）
+
+按用户要求，2026-12-17 上午和下午的比赛先全部录制到本地，只上传两场重点比赛：
+
+- 女子丙组：广州幼儿师范高等专科学校 vs 广州华商职业学院（09:00，matchID `401197645`）
+- 男子丙B：广东水利电力职业技术学院 vs 广东茂名农林科技职业学院（08:30，matchID `401198097`）
+
+其余比赛暂时只下载、不上传：
+
+- 男子甲B组 1/4 决赛：`baidu_upload` 临时设为 `false`，只录到本地；原配置备份为 `config.before-pause-20261217.json`。
+- 女子丙组其它场次：通过 `upload_whitelist_match_ids` 只允许 `401197645` 上传，其余录像保留在本地。
+- 男子丙B服务本来就只录指定场次 `401198097`，保持上传。
+
+`upload_whitelist_match_ids` 为空数组时允许该服务上传全部录像；非空时仅上传 ID 在其中的比赛。上传开关和名单都在各服务的 `config.json` 里，之后恢复上传只需调整配置并重启对应服务。

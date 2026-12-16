@@ -17,5 +17,6 @@
   "baidu_upload_retry": 5,
   "upload_priority_teams": [],
   "upload_preempt_priority": false,
-  "upload_organize_by_school_stage": false
+  "upload_organize_by_school_stage": false,
+  "upload_whitelist_match_ids": []
 }
